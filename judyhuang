@@ -1,0 +1,45 @@
+from fastapi import FastAPI, UploadFile, File
+import openai
+import PyPDF2 # For PDF text extraction
+
+app = FastAPI()
+openai.api_key = "YOUR_OPENAI_API_KEY"
+
+@app.post("/analyze-study-material")
+async def analyze_material(file: UploadFile = File(...)):
+    # 1. Extract text from uploaded PDF
+    pdf_reader = PyPDF2.PdfReader(file.file)
+    text = ""
+    for page in pdf_reader.pages:
+        text += page.extract_text()
+
+    # 2. AI Prompt for Concept Analysis & Question Generation
+    prompt = f"""
+    Analyze the following academic text for an A-Level/ATAR student.
+    1. List the top 5 key concepts.
+    2. Generate 3 multiple-choice questions based on these concepts.
+    3. Suggest a 3-day study plan for this specific content.
+    
+    Text: {text[:4000]} # Limit text for API constraints
+    """
+
+    response = openai.ChatCompletion.create(
+        model="gpt-4",
+        messages=[{"role": "system", "content": "You are an expert academic tutor."},
+                  {"role": "user", "content": prompt}]
+    )
+    
+    return {"analysis": response.choices[0].message.content}
+
+@app.get("/study-timer")
+def get_pomodoro_settings():
+    # Pomodoro Logic (25 min work / 5 min break)
+    return {
+        "focus_time": 1500,
+        "short_break": 300,
+        "long_break": 900,
+        "ambient_music_urls": [
+            "https://example.com/lofi-study.mp3",
+            "https://example.com/rain-sounds.mp3"
+        ]
+    }
